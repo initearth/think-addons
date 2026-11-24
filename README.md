@@ -70,7 +70,7 @@ addons/test/
   "is_admin": "0",
   "is_index": "1",
   "install": "1",
-  "author": "youvision",
+  "author": "initearth",
   "version": "1.0.0"
 }
 ```
