@@ -3,7 +3,7 @@
 仓库地址：**<https://github.com/initearth/ThinkPHP-PanGu/>**
 在线站点：**<https://initearth.github.io/ThinkPHP-PanGu/>**
 
-# youvision/think-addons
+# initearth/think-addons
 
 面向 ThinkPHP 8 的插件（Addons）扩展包，提供插件发现、钩子注册、独立路由、插件配置、视图渲染、地址生成与伪静态等基础能力。
 
@@ -29,7 +29,7 @@
 ## 安装
 
 ```bash
-composer require youvision/think-addons
+composer require initearth/think-addons
 ```
 
 安装后：
@@ -38,7 +38,7 @@ composer require youvision/think-addons
 - 默认配置由包内 `src/config.php` 提供，项目可在 `config/addons.php` 中覆盖
 - 首次访问时自动创建项目根目录下的 `addons/` 目录
 
-> 手工复制到 `vendor` 的部署方式，请保持目录名为 `vendor/youvision/think-addons`。语言包与默认配置按该路径读取。
+> 手工复制到 `vendor` 的部署方式，请保持目录名为 `vendor/initearth/think-addons`。语言包与默认配置按该路径读取。
 
 ## 快速开始
 
@@ -65,7 +65,7 @@ addons/test/
   "name": "test",
   "title": "插件测试",
   "description": "ThinkPHP 8 插件测试",
-  "website": "https://github.com/youvision/think-addons",
+  "website": "https://github.com/initearth/think-addons",
   "status": "1",
   "is_admin": "0",
   "is_index": "1",
@@ -717,7 +717,7 @@ addons/test/
 
 ### 手工部署到 vendor 后路径异常
 
-语言包与默认配置按 `vendor/youvision/think-addons` 读取，手工同步时请保持该目录结构。
+语言包与默认配置按 `vendor/initearth/think-addons` 读取，手工同步时请保持该目录结构。
 
 ## License
 

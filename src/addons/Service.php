@@ -65,7 +65,7 @@ class Service extends \think\Service
     private function loadLang()
     {
         Lang::load([
-            $this->app->getRootPath() . '/vendor/youvision/think-addons/src/lang/zh-cn.php',
+            $this->app->getRootPath() . '/vendor/initearth/think-addons/src/lang/zh-cn.php',
         ]);
     }
 

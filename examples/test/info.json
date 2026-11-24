@@ -2,7 +2,7 @@
     "name": "test",
     "title": "基础示例插件",
     "description": "最小可运行插件：钩子、控制器、配置与模板",
-    "website": "https://github.com/youvision/think-addons",
+    "website": "https://github.com/initearth/think-addons",
     "status": "1",
     "is_admin": "0",
     "is_index": "1",
