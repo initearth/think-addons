@@ -203,7 +203,16 @@ src/
 
 ## 文档
 
-`docs/` 是基于 VitePress 的文档站点，包含清单规范、配置仓储、钩子与事件、路由与地址生成、控制器与统一响应、架构及测试说明。
+`docs/` 是基于 VitePress 的文档站点，按「指南 / 核心概念 / 架构 / 参考 / 开发」分层：
+
+```text
+docs/
+├─ guide/          安装与配置、快速开始、文档索引
+├─ concepts/       插件清单、配置仓储、钩子与事件、路由与地址生成、控制器与统一响应
+├─ architecture/   架构概览、缓存与失效
+├─ reference/      配置项参考、内置命令、API 速查
+└─ development/    测试、文档站维护
+```
 
 ```bash
 npm install

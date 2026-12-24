@@ -8,10 +8,10 @@ hero:
   actions:
     - theme: brand
       text: 快速开始
-      link: /getting-started
+      link: /guide/quick-start
     - theme: alt
       text: 查看插件清单
-      link: /manifest
+      link: /concepts/manifest
 
 features:
   - title: 单一插件清单

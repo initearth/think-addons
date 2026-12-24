@@ -1,26 +1,5 @@
 # 快速开始
 
-## 环境要求
-
-- PHP >= 8.4
-- `topthink/framework` ^8.1
-- `topthink/think-view` ^2.0
-- `initearth/think-response` ^9.0
-
-## 安装
-
-```bash
-composer require initearth/think-addons
-php think addons:config      # 可选：发布默认配置到 config/addons.php
-php think service:discover
-```
-
-服务发现由 `composer.json` 的 `extra.think.services` 声明 `think\addons\Service`，`extra.think.config` 声明包内 `src/config.php`。安装后 `app('addons')` 与 `think\AddonsManager` 指向同一个单例。插件钩子默认不自动注册（`autoload => false`），如需按 `addon.json` 的 `hooks` 自动注册，请在 `config/addons.php` 中设置 `'autoload' => true`，或手动调用 `app('addons')->hooks()->register()`。
-
-使用数据库配置前，需创建 `{前缀}addon_config` 表，结构见 [config.md](config.md)。
-
-## 最小插件
-
 在应用根目录创建 `addons/demo/`：
 
 ```text
@@ -30,6 +9,8 @@ addons/demo/
 ├─ controller/Index.php
 └─ view/index.html
 ```
+
+## 插件清单
 
 `addon.json`：
 
@@ -47,6 +28,8 @@ addons/demo/
     }
 }
 ```
+
+## 生命周期类
 
 `Plugin.php`：
 
@@ -72,6 +55,8 @@ class Plugin extends Plugin
     }
 }
 ```
+
+## 控制器与视图
 
 `controller/Index.php`：
 
@@ -106,11 +91,15 @@ class Index extends Controller
 
 - 原生路由：`/addons/demo/index/index`
 - 清单路由：`/demo`（受框架 `url_html_suffix` 影响，默认可能带 `.html` 后缀）
-- 模板与业务中生成地址：`app('addons')->url('demo/index/index')`，详见 [routing.md](routing.md)
+- 模板与业务中生成地址：`app('addons')->url('demo/index/index')`，详见 [路由与地址生成](../concepts/routing.md)
 
 ## 清单变更后
 
-清单首次读取即缓存到 `addons.manifests`。新增、修改或删除插件后执行：
+清单首次读取即缓存到 `addons.manifests`，并按 `mtime` 指纹自动失效。如需主动清理：
+
+```bash
+php think addons:clear
+```
 
 ```php
 app('addons')->manifests()->clearCache();

@@ -10,35 +10,56 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      { text: '首页', link: '/' },
-      { text: '快速开始', link: '/getting-started' },
-      { text: '插件清单', link: '/manifest' },
-      { text: '架构', link: '/architecture' },
+      { text: '指南', link: '/guide/', activeMatch: '^/guide/' },
+      { text: '核心概念', link: '/concepts/manifest', activeMatch: '^/concepts/' },
+      { text: '架构', link: '/architecture/overview', activeMatch: '^/architecture/' },
+      { text: '参考', link: '/reference/config-options', activeMatch: '^/reference/' },
+      { text: '开发', link: '/development/testing', activeMatch: '^/development/' },
     ],
 
     sidebar: [
       {
-        text: '开始',
+        text: '使用指南',
         items: [
-          { text: '文档索引', link: '/README' },
-          { text: '快速开始', link: '/getting-started' },
-          { text: '架构与启动流程', link: '/architecture' },
+          { text: '文档索引', link: '/guide/' },
+          { text: '安装与配置', link: '/guide/installation' },
+          { text: '快速开始', link: '/guide/quick-start' },
         ],
       },
       {
         text: '核心概念',
+        base: '/concepts/',
         items: [
-          { text: '插件清单 addon.json', link: '/manifest' },
-          { text: '配置仓储', link: '/config' },
-          { text: '钩子与事件', link: '/hooks' },
-          { text: '路由与地址生成', link: '/routing' },
-          { text: '控制器与统一响应', link: '/controller' },
+          { text: '插件清单 addon.json', link: 'manifest' },
+          { text: '配置仓储', link: 'config' },
+          { text: '钩子与事件', link: 'hooks' },
+          { text: '路由与地址生成', link: 'routing' },
+          { text: '控制器与统一响应', link: 'controller' },
+        ],
+      },
+      {
+        text: '架构',
+        base: '/architecture/',
+        items: [
+          { text: '架构概览', link: 'overview' },
+          { text: '缓存与失效', link: 'caching' },
+        ],
+      },
+      {
+        text: '参考',
+        base: '/reference/',
+        items: [
+          { text: '配置项参考', link: 'config-options' },
+          { text: '内置命令', link: 'commands' },
+          { text: 'API 速查', link: 'api' },
         ],
       },
       {
         text: '开发',
+        base: '/development/',
         items: [
-          { text: '测试', link: '/testing' },
+          { text: '测试', link: 'testing' },
+          { text: '文档站维护', link: 'docs-site' },
         ],
       },
     ],
