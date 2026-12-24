@@ -21,9 +21,10 @@
 ```
 
 - 键为 ThinkPHP 原生路由规则，支持 `<id>` 必填占位符与 `<id?>` 可选占位符
-- 值为 `插件/控制器/操作` 三段，插件名须与清单 `name` 一致
+- 值为 `插件/控制器/操作` 三段，插件名须与清单 `name` 一致；控制器可用点号表示多级目录，如 `admin.index` 对应 `addons\{name}\controller\Admin\Index`
 - 注册时以 `addons.{插件名}.{规则哈希}` 命名，并 `completeMatch(true)`、`append(['addon'=>..., 'controller'=>..., 'action'=>...])`
 - 仅 `status: true` 的插件路由被注册
+- 不同插件声明相同路径规则时，先注册者生效，冲突记录到 `Log::warning()` 并可通过 `app('addons')->routes()->conflicts()` 查询
 
 ## 生成地址
 
@@ -50,7 +51,11 @@ return ['canonical_redirect' => false];
 
 ## 多应用隔离
 
-`config/addons.php` 的 `allowed_apps` 决定哪些应用注册和执行插件路由，默认为 `['', 'index']`（单应用与 `index` 应用）。路由注册在 `RouteLoaded` 事件中执行（此时多应用名已确定），`Route::execute()` 在进入分发前再次校验。其他应用返回 404。
+`config/addons.php` 的 `enable` 是插件系统总开关（默认 `true`）；设为 `false` 时不注册任何插件路由，访问插件地址返回 404。
+
+`allowed_apps` 决定哪些应用注册和执行插件路由，默认为 `['', 'index']`（单应用与 `index` 应用）。路由注册在 `RouteLoaded` 事件中执行（此时多应用名已确定），`Route::execute()` 在进入分发前再次校验 `enable` 与应用名。其他应用返回 404。
+
+`config/addons.php` 的 `middleware` 数组可声明公共中间件类名，由 `RouteRegistry` 统一附加到原生路由与全部清单路由。
 
 ## 分发安全
 

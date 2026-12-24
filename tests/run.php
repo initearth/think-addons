@@ -16,6 +16,31 @@ namespace {
     });
 }
 
+namespace addons\demo {
+    class Plugin extends \think\addons\Plugin
+    {
+        public function install(): bool
+        {
+            return true;
+        }
+
+        public function uninstall(): bool
+        {
+            return true;
+        }
+    }
+}
+
+namespace addons\demo\controller\Admin {
+    class Index extends \think\addons\Controller
+    {
+        public function index(): string
+        {
+            return 'admin:index';
+        }
+    }
+}
+
 namespace addons\demo\controller {
     class Index extends \think\addons\Controller
     {
@@ -212,6 +237,7 @@ namespace {
     // 7. Service + AddonsManager singleton
     Cache::clear();
     Db::clear();
+    Event::clear();
     RouteStubRegistry::$templates = [];
     $app = new App($root);
     $GLOBALS['test_app'] = $app;
@@ -219,11 +245,14 @@ namespace {
     $service = new Service($app);
     $service->register();
     check($app->get(AddonsManager::class) === $app->get('addons'), 'singleton bound to both keys');
-    check(count(Lang::$loaded) === 1 && str_ends_with(Lang::$loaded[0], 'src/lang/zh-cn.php'), 'lang loaded relative to package');
+    same(false, $app->get(AddonsManager::class)->isAutoload(), 'autoload defaults to false');
     $service->boot();
-    check(Event::$listeners !== [], 'boot registers hooks');
+    check(count(Lang::$loaded) === 1 && str_ends_with(Lang::$loaded[0], 'src/lang/zh-cn.php'), 'lang loaded relative to package');
+    check(!isset(Event::$listeners['demo_content']), 'boot skips hooks when autoload=false');
     check(\think\Console::$listeners !== [], 'boot registers commands');
     check($app->config->get('addons.allowed_apps') === ['', 'index'], 'default allowed apps from config');
+    $app->get(AddonsManager::class)->hooks()->register();
+    same([['addons\\demo\\Plugin', 'demoContent']], Event::$listeners['demo_content'] ?? null, 'manual hook registration works');
 
     // 8. Dispatcher whitelist
     $app->request->routeData = ['addon' => 'demo', 'controller' => 'index', 'action' => 'index'];
@@ -250,6 +279,103 @@ namespace {
     same('redirect', $controller->respondRedirect()->intent, 'redirect delegates to think-response');
     same('jump', $controller->respondHtml()->template, 'html delegates to think-response');
     same(5, count($unified->calls), 'all response intents recorded');
+
+    // 10. Global enable switch
+    $app->config->data['addons']['enable'] = false;
+    $manager = $app->get(AddonsManager::class);
+    same(false, $manager->isEnabled(), 'enable=false reflected');
+    same('', $manager->url('demo/index/index'), 'url empty when disabled');
+    same(null, $manager->getAddon('demo'), 'getAddon null when disabled');
+    $app->request->routeData = ['addon' => 'demo', 'controller' => 'index', 'action' => 'index'];
+    throws(fn () => Route::execute(), HttpException::class, 'dispatch rejected when disabled');
+
+    Event::clear();
+    Lang::$loaded = [];
+    \think\Console::$listeners = [];
+    \think\Console::$commands = [];
+    $disabledApp = new App($root);
+    $GLOBALS['test_app'] = $disabledApp;
+    $disabledApp->config->data['addons'] = ['enable' => false, 'allowed_apps' => ['', 'index']];
+    $disabledService = new Service($disabledApp);
+    $disabledService->register();
+    $disabledService->boot();
+    same([], Event::$listeners, 'boot registers no hooks when disabled');
+    same([], Lang::$loaded, 'boot skips language load when disabled');
+    foreach (\think\Console::$listeners as $listener) {
+        $listener(new \think\Console());
+    }
+    same([\think\addons\command\ConfigPublish::class, \think\addons\command\ClearCache::class], \think\Console::$commands, 'boot registers only built-in commands when disabled');
+
+    // 11. autoload=true registers hooks at boot
+    $autoApp = new App($root);
+    $GLOBALS['test_app'] = $autoApp;
+    $autoApp->config->data['addons'] = ['enable' => true, 'autoload' => true, 'allowed_apps' => ['', 'index']];
+    $autoService = new Service($autoApp);
+    $autoService->register();
+    $autoService->boot();
+    check(isset(Event::$listeners['demo_content']), 'boot auto-registers hooks when autoload=true');
+
+    // 12. ManifestValidator
+    $bad = [
+        'name'     => 'demo',
+        'status'   => 'yes',
+        'routes'   => ['/x' => 'other/index/index'],
+        'hooks'    => ['e' => ['bad listener!']],
+        'config'   => ['1bad' => ['default' => 1]],
+    ];
+    check(count(\think\addons\ManifestValidator::validate($bad, 'demo')) >= 4, 'validator reports structural errors');
+    same([], \think\addons\ManifestValidator::validate(['name' => 'demo', 'routes' => ['/demo/admin/<id?>' => 'demo/admin.index/index']], 'demo'), 'validator accepts multi-level controller target');
+
+    // 13. Manifest mtime fingerprint invalidation
+    $fresh = new ManifestRepository($autoApp);
+    same('Demo', $fresh->find('demo')->title, 'manifest read before modification');
+    $manifestData = json_decode((string) file_get_contents($root . '/addons/demo/addon.json'), true);
+    $manifestData['title'] = 'Demo v2';
+    file_put_contents($root . '/addons/demo/addon.json', json_encode($manifestData, JSON_THROW_ON_ERROR));
+    touch($root . '/addons/demo/addon.json', time() + 10);
+    $fresh2 = new ManifestRepository($autoApp);
+    same('Demo v2', $fresh2->find('demo')->title, 'mtime fingerprint invalidates stale manifest cache');
+
+    // 14. Route conflict detection and common middleware
+    $testData = json_decode((string) file_get_contents($root . '/addons/test/addon.json'), true);
+    $testData['status'] = true;
+    $testData['routes'] = ['/demo' => 'test/index/index'];
+    file_put_contents($root . '/addons/test/addon.json', json_encode($testData, JSON_THROW_ON_ERROR));
+    touch($root . '/addons/test/addon.json', time() + 11);
+    \think\facade\Log::$warnings = [];
+    $reg = new RouteRegistry($autoApp, new ManifestRepository($autoApp));
+    $reg->register();
+    same(1, count($reg->conflicts()), 'route conflict detected');
+    check(\think\facade\Log::$warnings !== [], 'route conflict logged');
+    $autoApp->config->data['addons']['middleware'] = ['App\\Http\\Middleware\\Auth'];
+    $reg2 = new RouteRegistry($autoApp, new ManifestRepository($autoApp));
+    $reg2->register();
+    check(in_array('App\\Http\\Middleware\\Auth', $autoApp->route->rules['addons/:addon/[:controller]/[:action]']->middlewares, true), 'common middleware applied to native route');
+
+    // 15. Multi-level controller dispatch
+    same('\\addons\\demo\\controller\\Admin\\Index', Str::controllerClass('demo', 'admin.index'), 'controllerClass maps dot segments');
+    $autoApp->request->routeData = ['addon' => 'demo', 'controller' => 'admin.index', 'action' => 'index'];
+    same('admin:index', Route::execute(), 'multi-level controller dispatched');
+
+    // 16. Purge, uninstall, trigger, clearCache and addons:clear command
+    $mgr = $autoApp->get(AddonsManager::class);
+    $mgr->config()->save('demo', ['welcome' => 'Saved']);
+    $mgr->config()->all('demo');
+    check(Cache::get('addons.config.demo') !== null, 'config cached before purge');
+    $mgr->config()->purge('demo');
+    check(Cache::get('addons.config.demo') === null, 'purge clears config cache');
+    same(0, count(Db::$rows), 'purge deletes config rows');
+    same(true, $mgr->uninstall('demo'), 'uninstall succeeds');
+    Event::clear();
+    Event::listen('demo_content', static fn () => '<b>A</b>');
+    Event::listen('demo_content', static fn () => '<i>B</i>');
+    same('<b>A</b><i>B</i>', $mgr->trigger('demo_content'), 'trigger aggregates hook output');
+    Cache::set('addons.config.demo', ['welcome' => 'x']);
+    $clear = new \think\addons\command\ClearCache();
+    $method = new \ReflectionMethod($clear, 'execute');
+    $method->setAccessible(true);
+    $method->invoke($clear, new \think\console\Input(), new \think\console\Output());
+    check(Cache::get('addons.config.demo') === null && !isset(Cache::$store['addons.manifests']), 'addons:clear clears all addon caches');
 
     FileHelper::delDir($root);
 

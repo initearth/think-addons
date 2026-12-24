@@ -59,8 +59,10 @@
 `ManifestRepository` 读取 `addons/*/addon.json`：
 
 - 仅扫描一层目录，忽略非法目录名与缺少 `addon.json` 的目录；不做递归目录大小统计
-- JSON 解码使用 `JSON_THROW_ON_ERROR`；解析失败或 `name` 与目录名不一致时跳过该插件，并把错误记录在 `errors()` 中，不影响其他插件
+- JSON 解码使用 `JSON_THROW_ON_ERROR`，再由 `ManifestValidator` 逐字段校验结构（`status` 布尔、`hooks` 监听格式、`routes` 目标三段且控制器/操作合法、`services`/`commands`/`config` 类型等）
+- 解析或校验失败时跳过该插件，并将具体错误写入 `errors()`，不影响其他插件
 - 解析结果转换为只读 `think\addons\Manifest` 对象，缓存于 `addons.manifests`
+- 缓存键 `addons.manifests.hash` 记录 `addons/` 目录及每个 `addon.json` 的 `mtime` 指纹；部署新版清单时自动失效，无需手动清缓存。也可执行 `php think addons:clear` 主动清理
 
 ```php
 $manifests = app('addons')->manifests();

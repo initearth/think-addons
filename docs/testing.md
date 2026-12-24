@@ -10,7 +10,7 @@ php tests/run.php
 
 ## 覆盖范围
 
-`tests/run.php` 共 55 项断言，覆盖：
+`tests/run.php` 共 80 项断言，覆盖：
 
 - `Str`：插件名与标识符白名单、studly、路由名确定性
 - `FileHelper`：原子写与覆盖、目录创建、路径穿越拦截、删除
@@ -21,6 +21,11 @@ php tests/run.php
 - `Service` / `AddonsManager`：`register()` 单例绑定一致性、语言包路径、`boot()` 注册钩子与命令
 - `Route::execute()`：方法白名单、非法插件名、非允许应用拦截
 - `Jump` 委托：`success`/`redirect`/`error`/`fail`/`html` 均转发到 `Initearth\ThinkResponse\Response`
+- `addons.enable` 总开关：关闭后不注册钩子/命令/路由，分发被拒绝，`url()` 与 `getAddon()` 返回空
+- `addons.autoload` 钩子开关：默认 `false` 时手动注册生效，`true` 时启动时自动注册
+- `ManifestValidator`：字段结构校验与错误收集
+- 清单缓存 `mtime` 指纹自动失效、路由冲突检测与告警、公共中间件附加
+- 多级控制器分发、`ConfigRepository::purge()`、`AddonsManager::uninstall()`、`trigger()` 结果聚合与 `addons:clear` 命令
 
 ## 真实框架验证
 

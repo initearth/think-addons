@@ -14,7 +14,7 @@ final class Route
     {
         $app     = app();
         $manager = $app->get(AddonsManager::class);
-        if (!$manager->isAllowedApp()) {
+        if (!$manager->isEnabled() || !$manager->isAllowedApp()) {
             throw new HttpException(404, lang('addon not available'));
         }
 
@@ -25,7 +25,7 @@ final class Route
 
         if (!is_string($addon) || !is_string($controller) || !is_string($action)
             || !support\Str::isValidAddonName($addon)
-            || !support\Str::isValidIdentifier($controller)
+            || !support\Str::isValidController($controller)
             || !support\Str::isValidIdentifier($action)) {
             throw new HttpException(404, lang('addon not found'));
         }
@@ -39,7 +39,7 @@ final class Route
         $request->addon = $addon;
         $request->setController($controller)->setAction($action);
 
-        $class = '\\addons\\' . $addon . '\\controller\\' . support\Str::studly($controller);
+        $class = support\Str::controllerClass($addon, $controller);
         if (!class_exists($class)) {
             throw new HttpException(404, lang('addon controller not found'));
         }

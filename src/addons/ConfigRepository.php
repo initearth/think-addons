@@ -95,6 +95,14 @@ final class ConfigRepository
         $this->save($addon, [$field => $value]);
     }
 
+    public function purge(string $addon): void
+    {
+        Db::transaction(static function () use ($addon): void {
+            Db::name('addon_config')->where('addon', $addon)->delete();
+        });
+        $this->clearCache($addon);
+    }
+
     public function clearCache(string $addon): void
     {
         Cache::delete(self::CACHE_PREFIX . $addon);

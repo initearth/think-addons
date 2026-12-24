@@ -32,7 +32,7 @@ namespace think {
                 }
                 $class = $this->bindings[$abstract] ?? $abstract;
                 if (is_string($class) && class_exists($class)) {
-                    return $this->instances[$abstract] = new $class($this);
+                    return $this->instances[$abstract] = $vars === [] ? new $class($this) : new $class(...$vars);
                 }
                 return null;
             }
@@ -219,6 +219,14 @@ namespace think {
             public function __construct(protected App $app)
             {
             }
+
+            protected function commands(mixed $commands): void
+            {
+                $commands = is_array($commands) ? $commands : func_get_args();
+                Console::starting(static function (Console $console) use ($commands): void {
+                    $console->addCommands($commands);
+                });
+            }
         }
     }
 
@@ -262,15 +270,21 @@ namespace think {
     }
 
     if (!class_exists(Console::class, false)) {
-        class Console
-        {
-            public static array $listeners = [];
+    class Console
+    {
+        public static array $listeners = [];
+        public static array $commands = [];
 
-            public static function starting(\Closure $callback): void
-            {
-                self::$listeners[] = $callback;
-            }
+        public static function starting(\Closure $callback): void
+        {
+            self::$listeners[] = $callback;
         }
+
+        public function addCommands(array $commands): void
+        {
+            self::$commands = array_merge(self::$commands, $commands);
+        }
+    }
     }
 }
 
@@ -448,6 +462,13 @@ namespace think\facade {
             return 1;
         }
 
+        public function delete(): int
+        {
+            $before = count(Db::$rows);
+            Db::$rows = array_values(array_filter(Db::$rows, fn (array $row): bool => !$this->matches($row)));
+            return $before - count(Db::$rows);
+        }
+
         private function matches(array $row): bool
         {
             foreach ($this->wheres as $field => $value) {
@@ -502,13 +523,29 @@ namespace think\facade {
         public static function trigger(string $event, mixed $params = null): array
         {
             self::$triggered[] = $event;
-            return [];
+            $results = [];
+            foreach (self::$listeners[$event] ?? [] as $listener) {
+                if (is_callable($listener)) {
+                    $results[] = $listener($params);
+                }
+            }
+            return $results;
         }
 
         public static function clear(): void
         {
             self::$listeners = [];
             self::$triggered = [];
+        }
+    }
+
+    class Log
+    {
+        public static array $warnings = [];
+
+        public static function warning(string $message): void
+        {
+            self::$warnings[] = $message;
         }
     }
 

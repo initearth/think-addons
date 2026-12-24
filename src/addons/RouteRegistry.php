@@ -7,32 +7,55 @@ namespace think\addons;
 use think\App;
 use think\addons\middleware\CanonicalUrl;
 use think\addons\support\Str;
+use think\facade\Log;
 
 final class RouteRegistry
 {
+    /** @var list<string> */
+    private array $conflicts = [];
+
     public function __construct(
         private readonly App $app,
         private readonly ManifestRepository $manifests,
     ) {
     }
 
+    /** @return list<string> */
+    public function conflicts(): array
+    {
+        return $this->conflicts;
+    }
+
     public function register(): void
     {
+        $this->conflicts = [];
         $route = $this->app->route;
-        $route->rule('addons/:addon/[:controller]/[:action]', Route::class . '::execute')
-            ->middleware(CanonicalUrl::class);
+        $middleware = $this->commonMiddleware();
 
+        $native = $route->rule('addons/:addon/[:controller]/[:action]', Route::class . '::execute')
+            ->middleware(CanonicalUrl::class);
+        foreach ($middleware as $item) {
+            $native->middleware($item);
+        }
+
+        $seen = [];
         foreach ($this->manifests->enabled() as $manifest) {
             foreach ($manifest->routes as $rule => $target) {
                 $rule = (string) $rule;
+                $key = trim($rule, '/');
+                if (isset($seen[$key])) {
+                    $message = sprintf('Route "%s" of addon "%s" conflicts with "%s", ignored', $rule, $manifest->name, $seen[$key]);
+                    $this->conflicts[] = $message;
+                    Log::warning($message);
+                    continue;
+                }
                 $parts = explode('/', trim((string) $target, '/'));
-                if (count($parts) !== 3 || $parts[0] !== $manifest->name) {
+                if (count($parts) !== 3 || $parts[0] !== $manifest->name
+                    || !Str::isValidController($parts[1]) || !Str::isValidIdentifier($parts[2])) {
                     continue;
                 }
-                if (!Str::isValidIdentifier($parts[1]) || !Str::isValidIdentifier($parts[2])) {
-                    continue;
-                }
-                $route->rule($rule, Route::class . '::execute')
+                $seen[$key] = $manifest->name;
+                $item = $route->rule($rule, Route::class . '::execute')
                     ->name(Str::routeName($manifest->name, $rule))
                     ->completeMatch(true)
                     ->append([
@@ -40,6 +63,9 @@ final class RouteRegistry
                         'controller' => $parts[1],
                         'action'     => $parts[2],
                     ]);
+                foreach ($middleware as $mw) {
+                    $item->middleware($mw);
+                }
             }
         }
     }
@@ -87,5 +113,15 @@ final class RouteRegistry
             $url->domain(true);
         }
         return (string) $url;
+    }
+
+    /** @return list<string> */
+    private function commonMiddleware(): array
+    {
+        $middleware = $this->app->config->get('addons.middleware', []);
+        if (!is_array($middleware)) {
+            return [];
+        }
+        return array_values(array_filter($middleware, static fn (mixed $item): bool => is_string($item) && $item !== ''));
     }
 }

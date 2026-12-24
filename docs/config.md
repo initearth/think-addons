@@ -41,10 +41,11 @@ $config->save('demo', [                  // 批量保存（单事务、批量 up
     'options' => ['a' => 1],
 ]);
 $config->set('demo', 'welcome', 'Hi');   // 保存单个字段
-$config->clearCache('demo');             // 失效该插件配置缓存
+$config->purge('demo');                  // 删除该插件全部配置行并清缓存
+$config->clearCache('demo');             // 仅失效该插件配置缓存
 ```
 
-`save()` 会校验所有字段是否在 `addon.json` 的 `config` 中声明，未知字段或未知插件抛出 `InvalidArgumentException`。保存成功后自动清除 `addons.config.{插件名}` 缓存；卸载插件时删除表中该插件记录并调用 `clearCache()`。
+`save()` 会校验所有字段是否在 `addon.json` 的 `config` 中声明，未知字段或未知插件抛出 `InvalidArgumentException`。保存成功后自动清除 `addons.config.{插件名}` 缓存。卸载插件时应调用 `app('addons')->uninstall('demo')`，它会先执行插件类的 `uninstall()`，成功后再调用 `purge()` 与清单缓存失效。
 
 ## 配置 schema 字段
 

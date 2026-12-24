@@ -29,4 +29,4 @@ cp examples/config/addons.php config/addons.php
 
 ## 配置
 
-`examples/config/addons.php` 是项目级配置示例，放在项目 `config/` 目录，不放进插件目录。响应结构与业务码配置见 `initearth/think-response` 的 `config/think_response.php`。
+`examples/config/addons.php` 是项目级配置示例，放在项目 `config/` 目录，不放进插件目录；其中开启了 `autoload => true`，以便示例插件的 `addon.json` 钩子自动注册（包内默认 `false`）。响应结构与业务码配置见 `initearth/think-response` 的 `config/think_response.php`。

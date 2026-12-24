@@ -43,13 +43,26 @@ final class AddonsManager
         return $this->routes;
     }
 
+    public function hooks(): HookRegistrar
+    {
+        return $this->hooks;
+    }
+
     public function getAddonsPath(): string
     {
         return $this->manifests->getAddonsPath();
     }
 
+    public function isEnabled(): bool
+    {
+        return (bool) $this->app->config->get('addons.enable', true);
+    }
+
     public function getAddon(string $name): ?Plugin
     {
+        if (!$this->isEnabled()) {
+            return null;
+        }
         $manifest = $this->manifests->find($name);
         if ($manifest === null || !$manifest->status) {
             return null;
@@ -63,14 +76,61 @@ final class AddonsManager
 
     public function url(string $target, array $params = [], bool $domain = false): string
     {
+        if (!$this->isEnabled()) {
+            return '';
+        }
         $parts = explode('/', trim($target, '/'));
         if (count($parts) !== 3 || !Str::isValidAddonName($parts[0])
-            || !Str::isValidIdentifier($parts[1]) || !Str::isValidIdentifier($parts[2])) {
+            || !Str::isValidController($parts[1]) || !Str::isValidIdentifier($parts[2])) {
             return '';
         }
         [$addon, $controller, $action] = $parts;
         return $this->routes->url($addon, $controller, $action, $params, $domain)
             ?? $this->routes->nativeUrl($addon, $controller, $action, $params, $domain);
+    }
+
+    public function trigger(string $event, mixed $params = null): string
+    {
+        $results = Event::trigger($event, $params);
+        $parts = [];
+        foreach ($results as $result) {
+            if (is_scalar($result) || $result instanceof \Stringable) {
+                $parts[] = (string) $result;
+            }
+        }
+        return implode('', $parts);
+    }
+
+    public function clearCache(): void
+    {
+        foreach (array_keys($this->manifests->all()) as $name) {
+            $this->config->clearCache($name);
+        }
+        $this->manifests->clearCache();
+    }
+
+    public function uninstall(string $name): bool
+    {
+        $manifest = $this->manifests->find($name);
+        if ($manifest === null) {
+            return false;
+        }
+        $class = $manifest->pluginClass();
+        if (!class_exists($class)) {
+            return false;
+        }
+        $plugin = $this->app->make($class, [$this->app, $manifest]);
+        if (!$plugin instanceof Plugin || !$plugin->uninstall()) {
+            return false;
+        }
+        $this->config->purge($name);
+        $this->manifests->clearCache();
+        return true;
+    }
+
+    public function isAutoload(): bool
+    {
+        return (bool) $this->app->config->get('addons.autoload', false);
     }
 
     public function isAllowedApp(): bool
@@ -81,7 +141,13 @@ final class AddonsManager
 
     public function boot(): void
     {
-        $this->hooks->register();
+        if (!$this->isEnabled()) {
+            return;
+        }
+
+        if ($this->isAutoload()) {
+            $this->hooks->register();
+        }
 
         $bind = [];
         $commands = [];
@@ -103,7 +169,7 @@ final class AddonsManager
         }
 
         Event::listen(RouteLoaded::class, function (): void {
-            if ($this->isAllowedApp()) {
+            if ($this->isEnabled() && $this->isAllowedApp()) {
                 $this->routes->register();
             }
         });

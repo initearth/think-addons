@@ -11,6 +11,7 @@ use think\facade\Cache;
 final class ManifestRepository
 {
     private const CACHE_KEY = 'addons.manifests';
+    private const CACHE_HASH_KEY = 'addons.manifests.hash';
 
     /** @var array<string, Manifest>|null */
     private ?array $manifests = null;
@@ -29,19 +30,18 @@ final class ManifestRepository
             return $this->manifests;
         }
 
+        $hash = $this->fingerprint();
         $cached = Cache::get(self::CACHE_KEY);
-        if (is_array($cached)) {
-            $this->manifests = [];
-            foreach ($cached as $item) {
-                if ($item instanceof Manifest) {
-                    $this->manifests[$item->name] = $item;
-                }
-            }
+        if (is_array($cached) && isset($cached['manifests'])
+            && Cache::get(self::CACHE_HASH_KEY) === $hash) {
+            $this->manifests = $cached['manifests'];
+            $this->errors = $cached['errors'] ?? [];
             return $this->manifests;
         }
 
         $this->manifests = $this->scan();
-        Cache::set(self::CACHE_KEY, $this->manifests);
+        Cache::set(self::CACHE_KEY, ['manifests' => $this->manifests, 'errors' => $this->errors]);
+        Cache::set(self::CACHE_HASH_KEY, $hash);
         return $this->manifests;
     }
 
@@ -71,11 +71,30 @@ final class ManifestRepository
         $this->manifests = null;
         $this->errors = [];
         Cache::delete(self::CACHE_KEY);
+        Cache::delete(self::CACHE_HASH_KEY);
     }
 
     public function getAddonsPath(): string
     {
         return rtrim($this->app->getRootPath(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'addons' . DIRECTORY_SEPARATOR;
+    }
+
+    private function fingerprint(): string
+    {
+        $base = $this->getAddonsPath();
+        if (!is_dir($base)) {
+            return '0';
+        }
+        $parts = [(string) filemtime($base)];
+        foreach (new \DirectoryIterator($base) as $entry) {
+            if ($entry->isDot() || !$entry->isDir()) {
+                continue;
+            }
+            $file = $entry->getPathname() . DIRECTORY_SEPARATOR . 'addon.json';
+            $parts[] = $entry->getFilename() . ':' . (is_file($file) ? (string) filemtime($file) : '-');
+        }
+        sort($parts);
+        return hash('xxh128', implode('|', $parts));
     }
 
     /** @return array<string, Manifest> */
@@ -105,8 +124,10 @@ final class ManifestRepository
                 if (!is_array($data)) {
                     throw new \InvalidArgumentException('manifest must be a JSON object');
                 }
-                if (($data['name'] ?? null) !== $name) {
-                    throw new \InvalidArgumentException(sprintf('manifest name "%s" does not match directory "%s"', $data['name'] ?? '', $name));
+                $errors = ManifestValidator::validate($data, $name);
+                if ($errors !== []) {
+                    $this->errors[] = sprintf('%s: %s', $file, implode('; ', $errors));
+                    continue;
                 }
                 $manifests[$name] = new Manifest(
                     name: $name,
@@ -115,12 +136,12 @@ final class ManifestRepository
                     version: (string) ($data['version'] ?? '0.0.0'),
                     description: (string) ($data['description'] ?? ''),
                     status: (bool) ($data['status'] ?? true),
-                    hooks: is_array($data['hooks'] ?? null) ? $data['hooks'] : [],
-                    routes: is_array($data['routes'] ?? null) ? $data['routes'] : [],
-                    services: is_array($data['services'] ?? null) ? $data['services'] : [],
-                    commands: is_array($data['commands'] ?? null) ? $data['commands'] : [],
-                    menu: is_array($data['menu'] ?? null) ? $data['menu'] : [],
-                    config: is_array($data['config'] ?? null) ? $data['config'] : [],
+                    hooks: $data['hooks'] ?? [],
+                    routes: $data['routes'] ?? [],
+                    services: $data['services'] ?? [],
+                    commands: $data['commands'] ?? [],
+                    menu: $data['menu'] ?? [],
+                    config: $data['config'] ?? [],
                 );
             } catch (\Throwable $e) {
                 $this->errors[] = sprintf('%s: %s', $file, $e->getMessage());

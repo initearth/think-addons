@@ -159,17 +159,21 @@ $config->set('demo', 'welcome', 'Hi');
 - 同一目标有多条规则时，占位符多的规则优先
 - `app('addons')->url('demo/index/link', ['id' => 1])` 优先返回清单路由地址，未命中时回退原生地址；`url(..., [], true)` 返回带域名的绝对地址
 - 访问原生地址且存在可用清单路由时，`CanonicalUrl` 中间件对 GET/HEAD 请求做 301 规范化；可由 `config/addons.php` 的 `canonical_redirect` 关闭
-- 路由仅在 `allowed_apps` 配置的应用中注册（默认 `['', 'index']`，即单应用与 `index` 应用）
+- `addons.enable` 为插件系统总开关（默认 `true`）；设为 `false` 时停用全部钩子、服务、命令与路由，插件访问返回 404
+- 路由仅在 `allowed_apps` 配置的应用中注册（默认 `['', 'index']`，即单应用与 `index` 应用）；`middleware` 可声明附加到全部插件路由的公共中间件
+- 控制器支持点号多级写法（如 `admin.index` 对应 `controller/Admin/Index.php`）；重复路径规则会记录告警并保留先注册者
 
 ## 钩子与事件
 
-在 `addon.json` 中显式声明监听，启动时由 `HookRegistrar` 注册到 ThinkPHP 事件系统：
+在 `addon.json` 中显式声明监听：
 
 ```json
 "hooks": { "OrderPaid": ["addons\\demo\\Plugin@onOrderPaid"] }
 ```
 
-业务代码直接触发标准事件：`Event::trigger('OrderPaid', $order)`。分发器另外触发 `addons_begin`（参数为 `Request`）与 `addons_action_begin`（参数为 `[$instance, $action]`）。
+`addons.autoload` 默认 `false`，不自动注册钩子；设为 `true` 时由 `HookRegistrar` 在启动时注册，或手动调用 `app('addons')->hooks()->register()`。业务代码直接触发标准事件：`Event::trigger('OrderPaid', $order)`；模板中需要拼接字符串结果时可用 `app('addons')->trigger('OrderPaid', $order)`。分发器另外触发 `addons_begin`（参数为 `Request`）与 `addons_action_begin`（参数为 `[$instance, $action]`）。
+
+清单缓存按 `addon.json` 的 `mtime` 自动失效，也可运行 `php think addons:clear` 主动清理；卸载插件调用 `app('addons')->uninstall('demo')` 清理配置与缓存。
 
 ## 控制器与响应
 
@@ -186,20 +190,29 @@ src/
 ├─ lang/zh-cn.php
 └─ addons/
    ├─ Service.php                   # 服务发现薄入口
-   ├─ Manifest.php / ManifestRepository.php
+   ├─ Manifest.php / ManifestRepository.php / ManifestValidator.php
    ├─ ConfigRepository.php
    ├─ HookRegistrar.php
    ├─ RouteRegistry.php / Route.php
    ├─ Controller.php / Plugin.php
    ├─ traits/Jump.php
    ├─ middleware/CanonicalUrl.php
-   ├─ command/ConfigPublish.php
+   ├─ command/ConfigPublish.php / ClearCache.php
    └─ support/FileHelper.php / Str.php
 ```
 
 ## 文档
 
-详细文档见 [docs/README.md](docs/README.md)，包含清单规范、配置仓储、钩子与事件、路由与地址生成、控制器与响应、架构及测试说明。
+`docs/` 是基于 VitePress 的文档站点，包含清单规范、配置仓储、钩子与事件、路由与地址生成、控制器与统一响应、架构及测试说明。
+
+```bash
+npm install
+npm run docs:dev       # 本地预览
+npm run docs:build     # 生成静态站点到 docs/.vitepress/dist
+npm run docs:preview   # 预览构建产物
+```
+
+GitHub Pages 部署时可通过 `VITEPRESS_BASE=/think-addons/ npm run docs:build` 设置站点基础路径。
 
 ## 示例
 

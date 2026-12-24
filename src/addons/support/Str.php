@@ -16,6 +16,17 @@ final class Str
         return preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $value) === 1;
     }
 
+    public static function isValidController(string $value): bool
+    {
+        return preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/', $value) === 1;
+    }
+
+    public static function controllerClass(string $addon, string $controller): string
+    {
+        $segments = array_map(static fn (string $part): string => self::studly($part), explode('.', $controller));
+        return '\\addons\\' . $addon . '\\controller\\' . implode('\\', $segments);
+    }
+
     public static function studly(string $value): string
     {
         return str_replace(' ', '', ucwords(str_replace(['-', '_'], ' ', $value)));

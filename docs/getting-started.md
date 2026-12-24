@@ -15,7 +15,7 @@ php think addons:config      # 可选：发布默认配置到 config/addons.php
 php think service:discover
 ```
 
-服务发现由 `composer.json` 的 `extra.think.services` 声明 `think\addons\Service`，`extra.think.config` 声明包内 `src/config.php`。安装后 `app('addons')` 与 `think\AddonsManager` 指向同一个单例。
+服务发现由 `composer.json` 的 `extra.think.services` 声明 `think\addons\Service`，`extra.think.config` 声明包内 `src/config.php`。安装后 `app('addons')` 与 `think\AddonsManager` 指向同一个单例。插件钩子默认不自动注册（`autoload => false`），如需按 `addon.json` 的 `hooks` 自动注册，请在 `config/addons.php` 中设置 `'autoload' => true`，或手动调用 `app('addons')->hooks()->register()`。
 
 使用数据库配置前，需创建 `{前缀}addon_config` 表，结构见 [config.md](config.md)。
 
