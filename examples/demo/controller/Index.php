@@ -5,30 +5,28 @@ declare(strict_types=1);
 namespace addons\demo\controller;
 
 use addons\demo\contract\GreeterContract;
+use addons\demo\support\DemoHello;
+use think\AddonsManager;
 use think\addons\Controller;
 
 class Index extends Controller
 {
-    public function index()
+    public function index(): string
     {
-        $welcome  = get_addons_config_value('demo', 'welcome', 'Hello Demo');
-        $greeting = app(GreeterContract::class)->greet('Demo');
+        $manager  = $this->app->get(AddonsManager::class);
+        $welcome  = $manager->config()->get('demo', 'welcome', 'Hello Demo');
+        $greeting = $this->app->make(GreeterContract::class)->greet('Demo');
 
-        $this->assign([
+        return $this->fetch('index', [
             'welcome'  => $welcome,
             'greeting' => $greeting,
-            'hello'    => demo_hello('Demo'),
+            'hello'    => DemoHello::greet('Demo'),
         ]);
-
-        return $this->fetch('index');
     }
 
-    public function link()
+    public function link(): string
     {
         $id = $this->request->param('id', 0, 'int');
-
-        $this->assign('id', $id);
-
-        return $this->fetch('link');
+        return $this->fetch('link', ['id' => $id]);
     }
 }

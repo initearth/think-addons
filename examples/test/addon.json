@@ -1,0 +1,21 @@
+{
+    "name": "test",
+    "title": "基础示例插件",
+    "description": "最小可运行插件：显式钩子、控制器、配置与模板",
+    "version": "1.0.0",
+    "status": true,
+    "hooks": {
+        "testhook": ["addons\\test\\Plugin@testhook"]
+    },
+    "routes": {
+        "/test": "test/index/index",
+        "/test/link": "test/index/link"
+    },
+    "config": {
+        "welcome": {
+            "title": "欢迎语",
+            "type": "string",
+            "default": "Hello Test"
+        }
+    }
+}

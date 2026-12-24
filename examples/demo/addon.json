@@ -1,0 +1,43 @@
+{
+    "name": "demo",
+    "title": "进阶示例插件",
+    "description": "展示清单路由、容器绑定、命令、菜单与配置",
+    "version": "1.0.0",
+    "status": true,
+    "hooks": {
+        "demo_content": ["addons\\demo\\Plugin@demoContent"]
+    },
+    "routes": {
+        "/demo": "demo/index/index",
+        "/demo/link": "demo/index/link",
+        "/demo/link/<id?>": "demo/index/link"
+    },
+    "services": {
+        "addons\\demo\\contract\\GreeterContract": "addons\\demo\\service\\Greeter"
+    },
+    "commands": [
+        "addons\\demo\\command\\Hello"
+    ],
+    "menu": [
+        {
+            "name": "demo",
+            "title": "示例插件",
+            "icon": "fa fa-cube",
+            "url": "demo/index/index"
+        },
+        {
+            "name": "demo-link",
+            "title": "示例链接",
+            "icon": "fa fa-link",
+            "url": "demo/index/link"
+        }
+    ],
+    "config": {
+        "welcome": {
+            "title": "欢迎语",
+            "type": "string",
+            "default": "Hello Demo",
+            "rule": "required"
+        }
+    }
+}

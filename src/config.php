@@ -3,14 +3,9 @@
 declare(strict_types=1);
 
 return [
-    'autoload' => true,
-    'hooks'    => [],
-    'route'    => [],
-    'service'  => [],
+    // 允许加载插件路由的应用名（空字符串表示单应用模式）
+    'allowed_apps'       => ['', 'index'],
 
-    // 跳转提示模板（绝对路径），留空使用内置模板
-    'jump' => [
-        'dispatch_success_tmpl' => '',
-        'dispatch_error_tmpl'   => '',
-    ],
+    // 是否将原生 /addons/... 地址 301 规范化到清单路由
+    'canonical_redirect' => true,
 ];

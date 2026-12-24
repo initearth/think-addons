@@ -1,30 +1,26 @@
 {
     "name": "initearth/think-addons",
-    "description": "The ThinkPHP 8.0.0 Addons Package, with unified addon config management (file defaults + addon_config database storage with cache)",
+    "description": "Manifest-driven addons package for ThinkPHP 8",
     "license": "Apache-2.0",
     "authors": [
         {
             "name": "initearth",
             "homepage": "https://github.com/initearth"
-        },
-        {
-            "name": "AI",
-            "role": "Developer"
         }
     ],
     "require": {
-        "php": ">=8.0.0",
-        "topthink/framework": "^8.0",
-        "topthink/think-view": "^2.0",
-        "topthink/think-helper": "^3.0.0"
+        "php": ">=8.4",
+        "initearth/think-response": "^9.0",
+        "topthink/framework": "^8.1",
+        "topthink/think-view": "^2.0"
     },
     "autoload": {
         "psr-4": {
             "think\\": "src/"
-        },
-        "files": [
-            "src/helper.php"
-        ]
+        }
+    },
+    "scripts": {
+        "test": "php tests/run.php"
     },
     "extra": {
         "think": {
