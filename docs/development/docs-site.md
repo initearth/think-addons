@@ -11,7 +11,15 @@ npm run docs:build     # 生成静态站点到 docs/.vitepress/dist
 npm run docs:preview   # 预览构建产物
 ```
 
-GitHub Pages 部署时通过 `VITEPRESS_BASE=/think-addons/ npm run docs:build` 设置站点基础路径；`.github/workflows/docs.yml` 在推送 `main` 时自动构建并部署，`.github/workflows/ci.yml` 也会运行文档构建检查死链。
+## 部署
+
+静态站点发布在独立的 `gh-pages` 分支（GitHub Pages 来源为该分支根目录）。`.github/workflows/docs.yml` 在推送 `main` 时以 `VITEPRESS_BASE=/think-addons/` 构建，并将 `docs/.vitepress/dist` 连同 `.nojekyll` 强制推送到 `gh-pages`；`.github/workflows/ci.yml` 也会运行文档构建检查死链。
+
+本地手动构建带 Pages 基础路径的产物：
+
+```bash
+VITEPRESS_BASE=/think-addons/ npm run docs:build
+```
 
 ## 目录约定
 
