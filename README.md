@@ -130,12 +130,59 @@ return [
 | `canonical_redirect` | 是否将原生 `/addons/...` GET/HEAD 请求 301 到清单路由 |
 | `middleware` | 附加到全部插件路由的公共中间件 |
 
+## 数据表
+
+插件配置只有一份运行时存储：`{前缀}addon_config`（`Db::name('addon_config')` 会自动套用宿主数据库的 `prefix`）。使用数据库配置前需先建表：
+
+```sql
+CREATE TABLE IF NOT EXISTS `{前缀}addon_config` (
+  `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `addon`       VARCHAR(64)     NOT NULL DEFAULT '' COMMENT '插件标识，对应 addon.json 的 name',
+  `field`       VARCHAR(100)    NOT NULL DEFAULT '' COMMENT '配置项键，对应 addon.json::config 的键',
+  `value`       MEDIUMTEXT      NOT NULL COMMENT 'JSON 序列化值，如 "Hello"、{"a":1}、true、null',
+  `create_time` INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '创建时间，Unix 时间戳',
+  `update_time` INT UNSIGNED    NOT NULL DEFAULT 0 COMMENT '更新时间，Unix 时间戳',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_addon_field` (`addon`, `field`),
+  KEY `idx_addon` (`addon`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='插件配置表';
+```
+
+| 字段 | 说明 |
+|------|------|
+| `addon` + `field` | 联合唯一键，定位一个插件的单个配置项；`save()` 按此判断更新或插入 |
+| `value` | 经 `json_encode()` 写入（启用 `JSON_THROW_ON_ERROR` 与 `JSON_UNESCAPED_UNICODE`），读取时 `json_decode(..., true)` 还原原始类型 |
+| `create_time` / `update_time` | 首次插入写入两者，后续更新只刷新 `update_time` |
+
+示例数据：
+
+```sql
+INSERT INTO `{前缀}addon_config` (`addon`, `field`, `value`, `create_time`, `update_time`) VALUES
+('demo', 'welcome', '"Hi Demo"', UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('demo', 'options', '{"a":1,"enabled":true}', UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
+```
+
+读写约定：
+
+```php
+$config = app('addons')->config();
+$config->all('demo');                        // 清单 default + 数据库覆盖
+$config->get('demo', 'welcome');             // 单个配置项
+$config->save('demo', ['welcome' => 'Hi']);  // 单事务批量 upsert，自动清缓存
+$config->set('demo', 'welcome', 'Hi');
+$config->purge('demo');                      // 删除该插件全部配置行，用于卸载
+```
+
+- `addon.json::config` 只声明结构与 `default`；数据库只覆盖已声明字段，未知字段在 `save()` 时抛出 `InvalidArgumentException`，表中残留的孤儿字段读取时忽略
+- 表不存在时数据库异常直接抛出，不做静默降级，便于尽早发现部署问题
+- 详细缓存键见 [缓存与失效](docs/architecture/caching.md)，完整 API 见 [配置仓储](docs/concepts/config.md)
+
 ## 核心约定
 
 | 能力 | 约定 |
 |------|------|
 | 清单 | `addons/{name}/addon.json` 是唯一清单，`name` 须与目录名一致，命名空间为 `addons\{name}` |
-| 配置 | `addon.json::config` 只声明结构与 `default`；运行时值统一存于 `{前缀}addon_config` 表 |
+| 配置 | `addon.json::config` 只声明结构与 `default`；运行时值统一存于 [数据表](#数据表) `{前缀}addon_config` |
 | 路由 | 键为 ThinkPHP 原生规则（支持 `<id>` / `<id?>`），值为 `插件/控制器/操作`，控制器支持点号多级写法 |
 | 响应 | `Jump` trait 委托 `Initearth\ThinkResponse\Response`，提供 `success()`、`redirect()`、`error()`、`fail()`、`html()` |
 | 缓存 | 清单按 `mtime` 指纹自动失效；配置写入自动清缓存；可运行 `php think addons:clear` 主动清理 |
